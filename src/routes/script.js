@@ -5,7 +5,7 @@ const router = express.Router();
 
 // Google's free-forever Gemini API (no credit card required to get a key).
 // Docs: https://ai.google.dev/gemini-api/docs
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.6-flash";
 const GEMINI_URL = (key) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`;
 
