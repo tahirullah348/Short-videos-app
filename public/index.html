@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AdSpark - Product Photos to Ad Video</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">⚡ AdSpark</div>
+    <div class="subtitle">Photos in. UGC-style ad video out. 100% free - built for TikTok, Reels &amp; Facebook.</div>
+  </header>
+
+  <main class="wizard">
+    <div class="steps">
+      <div class="step-dot active" data-step="1">1<span>Photos</span></div>
+      <div class="step-dot" data-step="2">2<span>Script</span></div>
+      <div class="step-dot" data-step="3">3<span>Generate</span></div>
+      <div class="step-dot" data-step="4">4<span>Download</span></div>
+    </div>
+
+    <!-- STEP 1 -->
+    <section class="panel active" id="panel-1">
+      <h2>1. Your product</h2>
+      <label class="field">
+        <span>Product name</span>
+        <input id="productName" type="text" placeholder="e.g. GlowBrew Cold Brew Maker" />
+      </label>
+      <label class="field">
+        <span>Short description / key selling points</span>
+        <textarea id="description" rows="3" placeholder="What does it do? What problem does it solve? Any details the script should mention."></textarea>
+      </label>
+      <div class="row">
+        <label class="field">
+          <span>Target audience</span>
+          <input id="audience" type="text" placeholder="e.g. busy young professionals" />
+        </label>
+        <label class="field">
+          <span>Tone</span>
+          <select id="tone">
+            <option>casual, upbeat, authentic</option>
+            <option>funny / meme-y</option>
+            <option>calm and trustworthy</option>
+            <option>high energy / hype</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>Video length</span>
+          <select id="duration">
+            <option value="20">20 seconds</option>
+            <option value="24">24 seconds</option>
+            <option value="30" selected>30 seconds</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Primary platform</span>
+          <select id="platform">
+            <option>TikTok</option>
+            <option>Instagram Reels</option>
+            <option>Facebook</option>
+            <option>All of the above</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Upload product photos (1-8, the real product will appear in the video)</span>
+        <input id="photos" type="file" accept="image/*" multiple />
+      </label>
+      <div id="photoPreview" class="photo-grid"></div>
+
+      <button class="primary" id="toStep2">Write my script →</button>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="panel" id="panel-2">
+      <h2>2. Review &amp; edit your script</h2>
+      <p class="hint">This is fully editable - tweak any line before generating video. Timing is in seconds. Each scene has an optional free way to add a real AI person - look for "Want a real AI person in this scene?" below each one.</p>
+      <div id="scriptNote" class="note" style="display:none;"></div>
+      <div id="scenesEditor"></div>
+      <label class="field">
+        <span>Suggested caption for your post</span>
+        <textarea id="captionSuggestion" rows="2"></textarea>
+      </label>
+      <div class="actions">
+        <button class="ghost" id="backTo1">← Back</button>
+        <button class="ghost" id="regenerate">🔁 Regenerate script</button>
+        <button class="primary" id="toStep3">Generate video →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="panel" id="panel-3">
+      <h2>3. Generating your ad</h2>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="progressMsg" class="hint">Starting...</div>
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="panel" id="panel-4">
+      <h2>4. Your ad is ready</h2>
+      <div id="modeNote" class="note" style="display:none;"></div>
+      <video id="resultVideo" controls playsinline></video>
+      <div class="actions">
+        <a class="primary" id="downloadBtn" href="#" download="ad-video.mp4">⬇ Download MP4</a>
+        <button class="ghost" id="startOver">Create another</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footnote">
+    Duration exports match TikTok / Reels / Facebook vertical (9:16) short-form ad specs.
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

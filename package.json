@@ -1,0 +1,20 @@
+{
+  "name": "adspark",
+  "version": "1.0.0",
+  "description": "Turn product photos into 20/24/30 second UGC-style ad videos for Facebook, Instagram, and TikTok.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "form-data": "^4.0.1",
+    "multer": "^2.0.1",
+    "node-fetch": "^2.7.0",
+    "nanoid": "^3.3.7"
+  }
+}

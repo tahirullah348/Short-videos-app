@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: adspark
+    env: docker
+    plan: free
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORT
+        value: 3000
