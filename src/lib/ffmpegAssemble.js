@@ -2,8 +2,14 @@ const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 
-const W = 1080;
-const H = 1920; // 9:16 vertical, matches TikTok/Reels/Facebook Stories
+// Lower-resolution vertical 9:16 output - still fully valid for TikTok /
+// Reels / Facebook, but much lighter to encode on a free-tier host with
+// limited RAM/CPU (e.g. Render's free plan: 512MB RAM, 0.1 CPU).
+const W = 720;
+const H = 1280;
+
+// Cheap, low-memory encode settings for constrained hosts.
+const ENCODE_FLAGS = ["-threads", "1", "-preset", "ultrafast", "-crf", "28"];
 
 function run(args) {
   return new Promise((resolve, reject) => {
@@ -33,8 +39,9 @@ async function buildSceneClip({ scene, userClipPath, fallbackImagePath, outPath 
     await run([
       "-i", userClipPath,
       "-t", duration.toFixed(3),
-      "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=25`,
+      "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,fps=20`,
       "-an",
+      ...ENCODE_FLAGS,
       "-c:v", "libx264",
       "-pix_fmt", "yuv420p",
       outPath,
@@ -42,14 +49,15 @@ async function buildSceneClip({ scene, userClipPath, fallbackImagePath, outPath 
     return;
   }
 
-  const zoomFrames = Math.max(1, Math.round(duration * 25));
+  const zoomFrames = Math.max(1, Math.round(duration * 20));
   await run([
     "-loop", "1",
     "-i", fallbackImagePath,
     "-t", duration.toFixed(3),
     "-vf",
     `scale=${W * 1.15}:${H * 1.15}:force_original_aspect_ratio=increase,crop=${W * 1.15}:${H * 1.15},` +
-      `zoompan=z='min(zoom+0.0015,1.15)':d=${zoomFrames}:s=${W}x${H}:fps=25,setsar=1`,
+      `zoompan=z='min(zoom+0.0015,1.15)':d=${zoomFrames}:s=${W}x${H}:fps=20,setsar=1`,
+    ...ENCODE_FLAGS,
     "-c:v", "libx264",
     "-pix_fmt", "yuv420p",
     outPath,
@@ -96,6 +104,7 @@ async function assembleVideo({ scenes, sceneSources, outPath, tmpDir }) {
     "-i", rawConcat,
     "-vf", vf,
     "-t", String(totalDuration),
+    ...ENCODE_FLAGS,
     "-c:v", "libx264",
     "-pix_fmt", "yuv420p",
     outPath,
