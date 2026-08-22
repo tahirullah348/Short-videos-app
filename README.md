@@ -2,62 +2,84 @@
 
 A single-purpose web app: upload product photos → get an editable AI-written
 ad script → generate a 20/24/30 second vertical (9:16) UGC-style ad video for
-TikTok, Instagram Reels, and Facebook.
+TikTok, Instagram Reels, and Facebook - with real spoken narration in Urdu
+or English.
 
 **This build is 100% free.** No credit card anywhere in the setup - not for
-the script writer, not for hosting, not for video generation. Good for
-occasional use (a video or two or three a week); see "How the free video
-part works" below for the trade-off that makes that possible.
+the script writer, not for hosting, not for the narration. Good for
+occasional use (a video or two or three a week).
 
 ## How it works
 
-1. **Upload** 1-8 photos of your actual product, plus a name/description.
+1. **Upload** 1-8 photos of your actual product, plus a name/description,
+   and pick your voiceover language (Urdu by default) and voice.
 2. **Google's Gemini API** (free forever, no credit card - see setup below)
-   writes a scene-by-scene ad script: a hook, a product demo beat, a
-   benefit, and a call to action, timed to exactly 20, 24, or 30 seconds,
-   split into scenes of 8 seconds or less. Edit any line before continuing.
-3. **Video generation.** For each scene you get a ready-to-paste prompt for
-   an AI video generator, plus a link to Google's free video tool. Paste it
-   in, download the 8-second clip, upload it back into the app - or skip
-   the scene entirely. Either way the app finishes the job:
-   - Scenes you generated a real clip for: that clip is used, trimmed to
-     the scene's exact length and cropped to 9:16.
-   - Scenes you skip: the app automatically animates one of your uploaded
-     product photos instead (subtle zoom/pan), so nothing is ever missing.
-   - Captions from your script are burned into every scene either way.
-4. **Download** the finished MP4, sized 1080x1920 to match TikTok / Reels /
-   Facebook short-form video specs, at exactly your chosen duration.
+   writes a fixed 3-part script:
+   - an **8-second opening** with a real person (a hook),
+   - a **middle section** of any length that shows only your real product
+     photos - never an AI-generated person "using" your product, since AI
+     video can't reliably keep a product's exact appearance consistent,
+   - an **8-second closing** with a real person (a call to action).
 
-## How the free video part works (read this)
+   Voiceover lines are written in your chosen language. Edit any line
+   before continuing.
+3. **Person scenes (opening/closing):** the app gives you a ready-to-paste
+   prompt for [Google Flow](https://labs.google/fx/tools/flow) (your Google
+   AI Plus subscription covers this). Generate the 8-second clip, download
+   it, and upload it back into that scene. Skip it and the scene
+   automatically falls back to a narrated product photo instead, so the
+   video always finishes either way. You can upload a photo or a video for
+   these scenes, in any common format - the app detects which one you gave
+   it.
+4. **Middle product section:** by default the app automatically cycles
+   through your uploaded product photos here, each shown full-frame in a
+   "best fit" layout - the whole photo, never cropped or cut off, centered
+   over a softly blurred zoomed copy of itself so there are no black bars -
+   with a gentle zoom and real spoken narration. You can also assign a
+   specific photo to a specific scene if you want control over the order.
+5. **Narration**, for every scene that doesn't have its own uploaded clip
+   with sound, is generated automatically and for free (see below) -
+   no API key, no account, nothing to configure.
+6. **Download** the finished MP4 at 720x1280 (9:16), sized for TikTok /
+   Reels / Facebook short-form video. The final length matches your chosen
+   duration as closely as possible, but the app never cuts narration off
+   mid-sentence - if real speech needs a little more time than the script
+   guessed, that scene (and so the final video) runs a bit longer instead.
 
-Every AI video service that can make a realistic person appear to hold your
-exact product - Kling, Runway, Veo, HeyGen, Creatify, all of them - only
-offers that behavior for free through their own website, where a human
-clicks a button. None of them give free *programmatic* access; API access
-is what they charge for. That's true across the entire industry right now,
-not a limitation specific to this app.
+## Free narration (the main new feature)
 
-So this app is built around that reality instead of hiding it: it automates
-everything it possibly can for free (the script, the timing, the captions,
-the final stitching/export), and for the one piece that has no free API
-(the realistic human), it hands you an exact, ready-to-paste prompt and a
-link to a free tool, so the manual part takes about a minute per scene
-instead of requiring you to write anything yourself.
+No key, no account, no card, ever - narration works out of the box:
 
-**Recommended free tool:** [Google Vids](https://vids.new) - sign in with
-any Google account, no card required, 10 free Veo 3.1 video generations
-per month, each up to 8 seconds, supports both text and image-to-video
-(upload your product photo so the clip uses your real product). At 1-3
-ad videos a week with ~4 scenes each, you'll comfortably stay inside that
-free monthly allowance if you generate real clips for a couple of scenes
-per ad (say, the hook and the product close-up) and let the rest fall
-back to animated photos.
+1. **Microsoft Edge's free neural voices** are tried first (natural-
+   sounding). Confirmed Urdu voices: `ur-PK-UzmaNeural` (female) and
+   `ur-PK-AsadNeural` (male). This is a free but unofficial/reverse-
+   engineered service, not a guaranteed API - it can occasionally be
+   unreachable depending on where the app is hosted (some cloud providers'
+   IP ranges get rate-limited or blocked by Microsoft's abuse detection).
+2. If that happens, the app **automatically falls back to eSpeak-NG**
+   (fully offline, always available, a bit more robotic-sounding), so
+   narration is never silently dropped - your video always has a voice,
+   even if the higher-quality option is unreachable on a given host.
 
-Other free options if Google Vids ever changes its terms: Kling AI's own
-website has a small free daily credit allowance; Pika Labs and CapCut also
-have free AI video features. Whatever you use, download the clip and
-upload it into the matching scene in Step 2 - the app doesn't care which
-tool the clip came from.
+Both are installed automatically by the Dockerfile - nothing to configure,
+and nothing that can ever start charging you.
+
+## How the person-clip part works (read this)
+
+Every AI video service that can make a realistic person appear on camera -
+Kling, Runway, Veo, HeyGen, Google Flow, all of them - only offers that for
+free (or as part of a subscription you already pay for) through their own
+website, where a human clicks a button; free *programmatic* API access
+generally doesn't exist. That's true across the industry, not a limitation
+specific to this app.
+
+So this app automates everything it possibly can (the script, the timing,
+the narration, the captions, the final stitching/export, the product-photo
+framing), and for the two short person moments - the opening hook and
+closing call to action - it hands you an exact, ready-to-paste prompt for
+[Google Flow](https://labs.google/fx/tools/flow), so the manual part takes
+about a minute per scene. The middle of the video never needs a person at
+all - it's just your real product, shown clearly and narrated.
 
 ## Setup (free, ~2 minutes)
 
@@ -69,8 +91,9 @@ tool the clip came from.
 The app works even before you set up a key - it uses a placeholder script
 so you can try the whole flow first.
 
-Requires Node 18+ and `ffmpeg` on the PATH (already included if you use the
-provided Dockerfile).
+Requires Node 18+, `ffmpeg`, `espeak-ng`, and the `fonts-noto-core` package
+(for rendering Urdu captions) on the PATH - all already included if you use
+the provided Dockerfile.
 
 ## Deploy it so you have a live URL (free)
 
@@ -85,7 +108,9 @@ provided Dockerfile).
 One trade-off of the free tier: the service spins down after 15 minutes of
 no traffic and takes about a minute to wake back up on your next visit.
 For something you open a couple of times a week, that's a non-issue - just
-expect the first load after a break to take a bit longer.
+expect the first load after a break to take a bit longer. The build will
+also take a little longer than before since it now installs `espeak-ng`
+and font packages in addition to `ffmpeg`.
 
 ### Any Docker host (Fly.io, Railway free trial, a spare machine, etc.)
 ```bash
@@ -97,9 +122,10 @@ docker run -p 3000:3000 -e GEMINI_API_KEY=your-key-here adspark
 
 ```
 server.js                 Express entry point
-src/routes/script.js      POST /api/script/generate  (Gemini, free)
+src/routes/script.js      POST /api/script/generate  (Gemini, free) - fixed 3-part script structure
 src/routes/video.js       POST /api/video/start, GET status/result (job pipeline)
-src/lib/ffmpegAssemble.js ffmpeg: per-scene clip/photo handling, captions, exact-duration export
+src/lib/ffmpegAssemble.js ffmpeg: best-fit photo framing, real-clip handling, captions, variable-duration export
+src/lib/tts.js            Free narration: Edge neural voices, eSpeak-NG offline fallback
 src/lib/jobs.js           In-memory job tracker
 public/                   Frontend wizard (vanilla HTML/CSS/JS)
 ```

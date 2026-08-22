@@ -22,10 +22,12 @@ const upload = multer({
   limits: { fileSize: 60 * 1024 * 1024, files: 20 },
 });
 
-// "photos" = product photos (1-8, used as fallback visuals per scene)
-// "sceneClip_<i>" = optional real video clip for scene i, downloaded by the
-//   user from a free tool like Google Vids (https://vids.new) using the
-//   veo_prompt the app generated for that scene.
+// "photos" = product photos (1-8, used automatically for the middle
+//   photo-showcase scene(s), and as a fallback for any other scene).
+// "sceneClip_<i>" = an optional upload for scene i - either a real video
+//   clip (e.g. an 8s Google Flow generation) or a specific photo you want
+//   used for that exact scene instead of the auto-assigned one. The app
+//   tells these apart by file type, not by field name, so any format works.
 router.post(
   "/start",
   upload.fields([
@@ -37,17 +39,24 @@ router.post(
       const photos = (req.files?.photos || []).map((f) => f.path);
       const script = JSON.parse(req.body.script || "{}");
       const duration = Number(req.body.duration) || script.total_duration || 30;
+      const language = ["ur", "en"].includes(req.body.language) ? req.body.language : "ur";
+      const gender = req.body.gender === "male" ? "male" : "female";
 
       if (!photos.length) return res.status(400).json({ error: "Upload at least one product photo" });
       if (!script.scenes || !script.scenes.length) return res.status(400).json({ error: "A script is required" });
 
-      const sceneClips = {};
+      const sceneUploads = {};
       for (const [field, files] of Object.entries(req.files || {})) {
         const match = field.match(/^sceneClip_(\d+)$/);
-        if (match && files?.[0]) sceneClips[Number(match[1])] = files[0].path;
+        if (match && files?.[0]) {
+          sceneUploads[Number(match[1])] = {
+            path: files[0].path,
+            isVideo: (files[0].mimetype || "").startsWith("video/"),
+          };
+        }
       }
 
-      const job = createJob({ status: "queued", message: "Starting...", photos, sceneClips, script, duration });
+      const job = createJob({ status: "queued", message: "Starting...", photos, sceneUploads, script, duration, language, gender });
       res.json({ jobId: job.id });
 
       runJob(job.id).catch((err) => {
@@ -64,7 +73,7 @@ router.post(
 router.get("/status/:id", (req, res) => {
   const job = getJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Job not found" });
-  const { photos, sceneClips, ...safe } = job;
+  const { photos, sceneUploads, ...safe } = job;
   res.json(safe);
 });
 
@@ -80,28 +89,34 @@ async function runJob(jobId) {
   const job = getJob(jobId);
   const outPath = path.join(outputDir, `${jobId}.mp4`);
 
-  const usedRealClips = Object.keys(job.sceneClips || {}).length;
+  const usedRealClips = Object.values(job.sceneUploads || {}).filter((u) => u.isVideo).length;
   updateJob(jobId, {
     status: "assembling",
     progress: 15,
     message: usedRealClips
-      ? `Assembling your ad (${usedRealClips} real clip${usedRealClips > 1 ? "s" : ""} + photo fallback for the rest)...`
-      : "Assembling your ad from your photos (add real clips for more realism - see Step 2)...",
+      ? `Assembling your ad (${usedRealClips} real clip${usedRealClips > 1 ? "s" : ""} + narrated photos for the rest)...`
+      : "Writing narration and assembling your ad from your photos...",
   });
 
-  const sceneSources = job.script.scenes.map((_, i) => ({
-    userClipPath: job.sceneClips?.[i] || null,
-    fallbackImagePath: job.photos[i % job.photos.length],
-  }));
+  const sceneSources = job.script.scenes.map((_, i) => {
+    const upload = job.sceneUploads?.[i];
+    return {
+      uploadedPath: upload?.path || null,
+      uploadedIsVideo: !!upload?.isVideo,
+      fallbackImagePath: job.photos[i % job.photos.length],
+    };
+  });
 
-  await assembleVideo({
+  const { finalDurationSeconds } = await assembleVideo({
     scenes: job.script.scenes,
     sceneSources,
+    language: job.language,
+    gender: job.gender,
     outPath,
     tmpDir: uploadDir,
   });
 
-  for (const p of [...job.photos, ...Object.values(job.sceneClips || {})]) {
+  for (const p of [...job.photos, ...Object.values(job.sceneUploads || {}).map((u) => u.path)]) {
     fs.rm(p, { force: true }, () => {});
   }
 
@@ -111,6 +126,7 @@ async function runJob(jobId) {
     message: "Done",
     resultPath: outPath,
     realClipCount: usedRealClips,
+    finalDurationSeconds,
   });
 }
 

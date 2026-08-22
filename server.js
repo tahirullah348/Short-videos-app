@@ -19,7 +19,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     scriptProvider: process.env.GEMINI_API_KEY ? "gemini (free)" : "placeholder",
-    videoMode: "free (photo animation + optional manual clips via Google Vids)",
+    videoMode: "free (narrated product photos + optional Google Flow clips for the opening/closing)",
   });
 });
 

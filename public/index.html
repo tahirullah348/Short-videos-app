@@ -65,9 +65,25 @@
           </select>
         </label>
       </div>
+      <div class="row">
+        <label class="field">
+          <span>Voiceover language</span>
+          <select id="language">
+            <option value="ur" selected>Urdu (اردو)</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Voice</span>
+          <select id="gender">
+            <option value="female" selected>Female</option>
+            <option value="male">Male</option>
+          </select>
+        </label>
+      </div>
 
       <label class="field">
-        <span>Upload product photos (1-8, the real product will appear in the video)</span>
+        <span>Upload product photos (1-8, the real product will appear in the middle of the video - no AI-generated people will be shown using it)</span>
         <input id="photos" type="file" accept="image/*" multiple />
       </label>
       <div id="photoPreview" class="photo-grid"></div>
@@ -78,7 +94,7 @@
     <!-- STEP 2 -->
     <section class="panel" id="panel-2">
       <h2>2. Review &amp; edit your script</h2>
-      <p class="hint">This is fully editable - tweak any line before generating video. Timing is in seconds. Each scene has an optional free way to add a real AI person - look for "Want a real AI person in this scene?" below each one.</p>
+      <p class="hint">Every ad has 3 parts: an 8-second opening with a real person (make this in <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Google Flow</a>, which you already have), a middle section that only shows your real product photos, and an 8-second closing with a real person. Edit any line below, then upload your two Flow clips where shown.</p>
       <div id="scriptNote" class="note" style="display:none;"></div>
       <div id="scenesEditor"></div>
       <label class="field">
@@ -114,7 +130,8 @@
   </main>
 
   <footer class="footnote">
-    Duration exports match TikTok / Reels / Facebook vertical (9:16) short-form ad specs.
+    Exports at 720x1280 (9:16) for TikTok / Reels / Facebook. Actual length may run a little
+    longer than requested if your narration needs a bit more time to finish naturally.
   </footer>
 
   <script src="/app.js"></script>

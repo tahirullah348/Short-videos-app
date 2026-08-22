@@ -31,6 +31,7 @@ function currentFormValues() {
     tone: $("tone").value,
     duration: $("duration").value,
     platform: $("platform").value,
+    language: $("language").value,
   };
 }
 
@@ -76,29 +77,44 @@ function renderScenes(script) {
   const wrap = $("scenesEditor");
   wrap.innerHTML = "";
   script.scenes.forEach((scene, i) => {
+    const isPerson = scene.shot === "avatar_hook";
     const card = document.createElement("div");
     card.className = "scene-card";
     card.innerHTML = `
       <div class="meta">
-        <span>${scene.start}s–${scene.end}s · ${scene.shot === "product_demo" ? "🎬 Product shot" : "🗣️ Talking to camera"}</span>
+        <span>${scene.start}s–${scene.end}s · ${isPerson ? "🗣️ Real person (Google Flow)" : "🖼️ Product photo only"}</span>
       </div>
-      <textarea data-i="${i}" data-field="voiceover">${scene.voiceover || ""}</textarea>
-      <input type="text" data-i="${i}" data-field="on_screen_text" placeholder="On-screen text" value="${(scene.on_screen_text || "").replace(/"/g, "&quot;")}" />
+      <textarea data-i="${i}" data-field="voiceover" dir="auto">${scene.voiceover || ""}</textarea>
+      <input type="text" data-i="${i}" data-field="on_screen_text" placeholder="On-screen text" dir="auto" value="${(scene.on_screen_text || "").replace(/"/g, "&quot;")}" />
 
+      ${
+        isPerson
+          ? `
       <details class="veo-box">
-        <summary>🎬 Want a real AI person in this scene? (free, optional, +1 min)</summary>
-        <p class="hint">Copy this prompt into <a href="https://vids.new" target="_blank" rel="noopener">Google Vids</a> (free, no card needed), generate an 8s clip, download it, then upload it below. Skip this and the scene will use an animated version of your product photo instead.</p>
-        <textarea class="veo-prompt" readonly>${(scene.veo_prompt || "").replace(/</g, "&lt;")}</textarea>
+        <summary>🎬 Add your Google Flow clip for this scene (optional, +1 min)</summary>
+        <p class="hint">Copy this prompt into <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Google Flow</a>, generate your 8s clip, download it, then upload it below. Skip this and the scene will use a narrated product photo instead.</p>
+        <textarea class="veo-prompt" readonly dir="auto">${(scene.veo_prompt || "").replace(/</g, "&lt;")}</textarea>
         <div class="veo-actions">
           <button type="button" class="ghost small copy-btn" data-i="${i}">📋 Copy prompt</button>
-          <a class="ghost small" href="https://vids.new" target="_blank" rel="noopener">Open Google Vids ↗</a>
+          <a class="ghost small" href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Open Google Flow ↗</a>
         </div>
         <label class="field">
-          <span>Upload your downloaded clip for this scene</span>
-          <input type="file" class="scene-clip-input" data-i="${i}" accept="video/*" />
+          <span>Upload your Flow clip for this scene</span>
+          <input type="file" class="scene-clip-input" data-i="${i}" accept="video/*,image/*" />
         </label>
         <div class="clip-status" data-i="${i}"></div>
-      </details>
+      </details>`
+          : `
+      <details class="veo-box">
+        <summary>🖼️ Use a specific photo for this scene? (optional)</summary>
+        <p class="hint">By default this scene automatically uses one of your uploaded product photos, narrated in your chosen voice. Pick a specific one here if you want a particular photo in this exact spot.</p>
+        <label class="field">
+          <span>Choose a photo for this scene</span>
+          <input type="file" class="scene-clip-input" data-i="${i}" accept="image/*" />
+        </label>
+        <div class="clip-status" data-i="${i}"></div>
+      </details>`
+      }
     `;
     wrap.appendChild(card);
   });
@@ -159,6 +175,8 @@ $("toStep3").addEventListener("click", async () => {
   uploadedFiles.forEach((f) => form.append("photos", f));
   form.append("script", JSON.stringify(currentScript));
   form.append("duration", $("duration").value);
+  form.append("language", $("language").value);
+  form.append("gender", $("gender").value);
   Object.entries(sceneClipFiles).forEach(([i, file]) => {
     form.append(`sceneClip_${i}`, file);
   });
@@ -187,13 +205,16 @@ function pollJob(jobId) {
       if (job.status === "done") {
         clearInterval(iv);
         const note = $("modeNote");
-        if (!job.realClipCount) {
-          note.style.display = "block";
-          note.textContent = "This video uses animated product photos throughout. For a version with a real AI person, use the 'Want a real AI person in this scene?' option on Step 2 for any scene, then create another video.";
-        } else {
-          note.style.display = "block";
-          note.textContent = `This video uses ${job.realClipCount} real generated clip(s) plus animated photos for the rest.`;
-        }
+        const requested = Number($("duration").value);
+        const actual = job.finalDurationSeconds ? Math.round(job.finalDurationSeconds * 10) / 10 : null;
+        const durationNote =
+          actual && Math.abs(actual - requested) >= 1
+            ? ` Final length: ${actual}s (extended slightly so the narration wasn't cut off).`
+            : "";
+        note.style.display = "block";
+        note.textContent = job.realClipCount
+          ? `This video uses ${job.realClipCount} of your Google Flow clip(s) plus narrated product photos for the rest.${durationNote}`
+          : `This video uses narrated product photos throughout - add your Flow clips on Step 2 for real people in the opening/closing.${durationNote}`;
         const url = `/api/video/result/${jobId}`;
         $("resultVideo").src = url;
         $("downloadBtn").href = url;

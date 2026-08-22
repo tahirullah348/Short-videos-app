@@ -16,55 +16,96 @@ never like a corporate commercial. Punchy hook in the first 2 seconds, one clear
 one clear call to action. You always return valid JSON matching the requested schema and
 nothing else - no markdown fences, no commentary.`;
 
-function buildUserPrompt({ productName, description, audience, tone, duration, platform }) {
-  return `Write a ${duration}-second vertical (9:16) UGC-style ad script for this product.
+const LANGUAGE_NAMES = { ur: "Urdu (native Urdu script, not Roman Urdu)", en: "English" };
+
+function buildUserPrompt({ productName, description, audience, tone, duration, platform, language }) {
+  const langName = LANGUAGE_NAMES[language] || LANGUAGE_NAMES.ur;
+
+  return `Write a ${duration}-second vertical (9:16) ad script for this product, structured
+in exactly THREE parts:
+
+1. OPENING scene (0-8 seconds, max): a real person talking to camera - a hook line.
+2. MIDDLE scene(s): the product's own photos shown beautifully - NO people, no hands, no one
+   "using" the product (AI video tools cannot keep a product's exact appearance consistent,
+   so this ad only ever shows the seller's real, actual product photos here, never an
+   AI-generated person interacting with it). This part can be as long as needed to fill the
+   remaining time.
+3. CLOSING scene (last 8 seconds, max): a real person talking to camera - benefit + call to
+   action.
+
+The OPENING and CLOSING scenes will be generated separately by the seller using Google Flow
+(an AI video tool that makes an 8-second clip of a realistic person speaking) - so those two
+scenes' dialogue must fit naturally into an 8-second clip (roughly 15-20 words).
 
 Product name: ${productName || "(untitled product)"}
 Product description / notes from the seller: ${description || "(none provided)"}
 Target audience: ${audience || "general online shoppers"}
 Tone: ${tone || "casual, upbeat, authentic - like a real customer, not an ad"}
 Primary platform: ${platform || "TikTok/Instagram Reels/Facebook"}
+Spoken/voiceover language: ${langName}. Write "voiceover" and "on_screen_text" in this
+language. Keep "visual_direction" and "veo_prompt" in English (they're instructions for the
+video tool), but put the actual spoken line for Flow inside the veo_prompt in quotes, in
+${langName}.
 
-Break the script into scenes that sum to exactly ${duration} seconds. IMPORTANT: no single
-scene may be longer than 8 seconds (free AI video tools only generate up to 8s clips), so a
-${duration}s ad needs roughly ${Math.ceil(duration / 7)}-${Math.ceil(duration / 5)} scenes.
+Total duration must sum to exactly ${duration} seconds across all scenes.
 
 Each scene needs:
-- start/end timestamps (seconds), each scene at most 8 seconds long
-- "shot": either "avatar_hook" (a person talking to camera) or "product_demo" (close-up of
-  the product itself being used/held/shown - this must feature the EXACT product photo the
-  seller uploaded, not a generic replacement product)
-- "voiceover": the exact words to be spoken during that scene
-- "on_screen_text": a short caption/text overlay for that scene (max 6 words), or "" if none
-- "visual_direction": one sentence describing what the camera should show
-- "veo_prompt": a ready-to-paste prompt for an AI video generator (like Google's Veo) that
-  would produce this exact shot - vertical 9:16, realistic phone-selfie UGC style, natural
-  lighting, describe the person/action/setting in detail, mention "no on-screen text/no
-  captions" so it doesn't burn in its own captions
-
-Structure guidance for a ${duration}s ad:
-1. Hook (first scene): avatar_hook, pattern-interrupt line or bold claim/question
-2. Problem/relatable moment (avatar_hook or product_demo)
-3. Product demo / "here's how it works" (product_demo, using the real uploaded product)
-4. Benefit / social proof (avatar_hook)
-5. Call to action (avatar_hook), e.g. "link in bio" / "shop now"
+- start/end timestamps (seconds)
+- "shot": "avatar_hook" for the opening/closing person scenes, "product_demo" for the
+  middle photo-showcase scene(s)
+- "voiceover": the exact words to be spoken during that scene, in ${langName}
+- "on_screen_text": a short caption/text overlay for that scene (max 6 words), in
+  ${langName}, or "" if none
+- "visual_direction": one sentence describing what the camera should show (English)
+- "veo_prompt": for avatar_hook scenes only, a ready-to-paste prompt for Google Flow -
+  vertical 9:16, realistic phone-selfie UGC style, natural lighting, describe the person and
+  setting, and include the spoken line in quotes in ${langName}. For product_demo scenes,
+  set this to "" (empty) since no AI video is generated for them.
 
 Return ONLY this JSON shape, no markdown fences:
 {
   "title": "short internal title for this ad",
   "total_duration": ${duration},
   "scenes": [
-    { "start": 0, "end": 6, "shot": "avatar_hook", "voiceover": "...", "on_screen_text": "...", "visual_direction": "...", "veo_prompt": "..." }
+    { "start": 0, "end": 8, "shot": "avatar_hook", "voiceover": "...", "on_screen_text": "...", "visual_direction": "...", "veo_prompt": "..." },
+    { "start": 8, "end": ${duration - 8}, "shot": "product_demo", "voiceover": "...", "on_screen_text": "...", "visual_direction": "...", "veo_prompt": "" },
+    { "start": ${duration - 8}, "end": ${duration}, "shot": "avatar_hook", "voiceover": "...", "on_screen_text": "...", "visual_direction": "...", "veo_prompt": "..." }
   ],
-  "full_voiceover": "the full voiceover script as one block of text, scene breaks as line breaks",
-  "caption_suggestion": "a short social media caption with 3-5 relevant hashtags for this ad"
+  "full_voiceover": "the full voiceover script as one block of text, scene breaks as line breaks, in ${langName}",
+  "caption_suggestion": "a short social media caption with 3-5 relevant hashtags for this ad, in ${langName}"
 }`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The free Gemini tier occasionally returns 503 "model overloaded" during
+// busy periods - it's transient, so retry a couple of times with a short
+// backoff before giving up and surfacing an error to the user.
+async function callGeminiWithRetry(url, body, attempts = 3) {
+  let lastErrText = "";
+  for (let i = 0; i < attempts; i++) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (resp.ok) return resp;
+    lastErrText = await resp.text();
+    const retryable = resp.status === 503 || resp.status === 429 || resp.status === 500;
+    if (!retryable || i === attempts - 1) {
+      const err = new Error(`Gemini API error (${resp.status}): ${lastErrText.slice(0, 500)}`);
+      err.status = resp.status;
+      throw err;
+    }
+    await sleep(1500 * (i + 1)); // 1.5s, then 3s
+  }
 }
 
 router.post("/generate", async (req, res) => {
   try {
-    const { productName, description, audience, tone, duration, platform } = req.body || {};
+    const { productName, description, audience, tone, duration, platform, language } = req.body || {};
     const dur = Number(duration) || 30;
+    const lang = ["ur", "en"].includes(language) ? language : "ur";
     if (![20, 24, 30].includes(dur)) {
       return res.status(400).json({ error: "duration must be 20, 24, or 30 seconds" });
     }
@@ -73,23 +114,24 @@ router.post("/generate", async (req, res) => {
       return res.json({
         preview: true,
         note: "GEMINI_API_KEY is not set on the server, so here is a placeholder script. It's free - see .env.example for how to get one from Google in under a minute.",
-        script: placeholderScript(productName, dur),
+        script: placeholderScript(productName, dur, lang),
       });
     }
 
-    const resp = await fetch(GEMINI_URL(process.env.GEMINI_API_KEY), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    let resp;
+    try {
+      resp = await callGeminiWithRetry(GEMINI_URL(process.env.GEMINI_API_KEY), {
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: buildUserPrompt({ productName, description, audience, tone, duration: dur, platform }) }] }],
+        contents: [{ role: "user", parts: [{ text: buildUserPrompt({ productName, description, audience, tone, duration: dur, platform, language: lang }) }] }],
         generationConfig: { temperature: 0.9, responseMimeType: "application/json" },
-      }),
-    });
-
-    if (!resp.ok) {
-      const errText = await resp.text();
-      return res.status(502).json({ error: `Gemini API error (${resp.status}): ${errText.slice(0, 500)}` });
+      });
+    } catch (err) {
+      const status = err.status === 503 ? 503 : 502;
+      const friendly =
+        status === 503
+          ? "Gemini's free tier is overloaded right now (this is temporary and on Google's side, not a bug) - please try again in a few seconds."
+          : err.message;
+      return res.status(status).json({ error: friendly });
     }
 
     const data = await resp.json();
@@ -111,20 +153,67 @@ router.post("/generate", async (req, res) => {
   }
 });
 
-function placeholderScript(productName, dur) {
-  const name = productName || "this product";
+function placeholderScript(productName, dur, lang = "ur") {
+  const name = productName || (lang === "ur" ? "یہ پروڈکٹ" : "this product");
+  const mid = dur - 16;
+
+  const copy =
+    lang === "ur"
+      ? {
+          hookVo: `رکیں، یہ ${name} دیکھیں۔`,
+          hookText: "رکیں...",
+          midVo: `${name} واقعی بہت زبردست ہے، بالکل ویسا ہی جیسا تصویروں میں نظر آتا ہے۔`,
+          midText: "زبردست کوالٹی",
+          ctaVo: `ابھی نیچے لنک پر جا کر اپنا آرڈر کریں۔`,
+          ctaText: "ابھی خریدیں ⬇️",
+          caption: `${name} - جتنا سنا اتنا ہی اچھا 😱 #شاپنگ #پاکستان`,
+        }
+      : {
+          hookVo: `Wait, you need to see ${name}.`,
+          hookText: "wait...",
+          midVo: `${name} really is exactly as good as the photos show.`,
+          midText: "so good",
+          ctaVo: `Link is right there - go grab yours now.`,
+          ctaText: "shop now ⬇️",
+          caption: `${name} lived up to the hype 😱 #musthave #smallbusiness`,
+        };
+
   const scenes = [
-    { start: 0, end: 3, shot: "avatar_hook", voiceover: `Okay wait, I need to talk about ${name}.`, on_screen_text: "wait...", visual_direction: "Close up, surprised expression, talking to camera.", veo_prompt: `Vertical 9:16 selfie-style video of a person looking surprised and excited, talking directly to camera in natural indoor lighting, casual UGC style, no on-screen text.` },
-    { start: 3, end: 9, shot: "product_demo", voiceover: `I've been using ${name} for a week and it's actually solved a problem I've had forever.`, on_screen_text: "life changing", visual_direction: "Hands holding and using the exact uploaded product.", veo_prompt: `Vertical 9:16 close-up UGC-style video of hands picking up and demonstrating a product on a clean kitchen counter, natural daylight, realistic phone camera look, no on-screen text.` },
-    { start: 9, end: 16, shot: "avatar_hook", voiceover: `Here's what I love: it just works, no complicated setup, and it looks great too.`, on_screen_text: "no cap", visual_direction: "Talking to camera, holding product up.", veo_prompt: `Vertical 9:16 selfie-style video of a person smiling and talking to camera while holding a product up near their face, casual bedroom or living room background, natural lighting, no on-screen text.` },
-    { start: 16, end: dur, shot: "avatar_hook", voiceover: `Link is right there, go grab yours before it sells out again.`, on_screen_text: "shop now ⬇️", visual_direction: "Pointing down/at link, smiling.", veo_prompt: `Vertical 9:16 selfie-style video of a person smiling, pointing downward toward camera as if pointing at a link, casual UGC style, natural lighting, no on-screen text.` },
+    {
+      start: 0,
+      end: 8,
+      shot: "avatar_hook",
+      voiceover: copy.hookVo,
+      on_screen_text: copy.hookText,
+      visual_direction: "Close up, surprised/excited expression, talking to camera.",
+      veo_prompt: `Vertical 9:16 selfie-style video of a person looking surprised and excited, talking directly to camera in natural indoor lighting, casual UGC style, saying: "${copy.hookVo}". No on-screen text.`,
+    },
+    {
+      start: 8,
+      end: 8 + mid,
+      shot: "product_demo",
+      voiceover: copy.midVo,
+      on_screen_text: copy.midText,
+      visual_direction: "Clean, well-lit showcase of the product photo itself - no people, no hands, gentle zoom/pan only.",
+      veo_prompt: "",
+    },
+    {
+      start: 8 + mid,
+      end: dur,
+      shot: "avatar_hook",
+      voiceover: copy.ctaVo,
+      on_screen_text: copy.ctaText,
+      visual_direction: "Talking to camera, smiling, pointing toward link.",
+      veo_prompt: `Vertical 9:16 selfie-style video of a person smiling and pointing downward as if pointing at a link, casual UGC style, natural lighting, saying: "${copy.ctaVo}". No on-screen text.`,
+    },
   ];
+
   return {
     title: `${name} - ${dur}s ad`,
     total_duration: dur,
     scenes,
     full_voiceover: scenes.map((s) => s.voiceover).join("\n"),
-    caption_suggestion: `${name} lived up to the hype 😱 #tiktokmademebuyit #musthave #smallbusiness`,
+    caption_suggestion: copy.caption,
   };
 }
 
